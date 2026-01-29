@@ -1,5 +1,6 @@
+# For RTX 5090, bz=52 for single GPU, but bz=400 with 8-gpu doesn't work (384 is the limit).
 logdir=runs/cifar10-uncond
-bz=52
+bz=384
 
 # python \
 torchrun \
@@ -17,5 +18,5 @@ train.py \
   --epochs 16000 \
   --lr 1e-4 \
   --nvp \
-  --sample_freq 5 \
+  --sample_freq 50 \
   --logdir $logdir

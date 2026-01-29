@@ -6,7 +6,6 @@ import argparse
 import builtins
 import pathlib
 
-from tqdm import tqdm
 import torch
 import torch.amp
 import torch.utils
@@ -40,6 +39,25 @@ def main(args):
     else:
         raise FileNotFoundError(f'FID stats file "{fid_stats_file}" not found, run prepare_fid_stats.py.')
     dist.barrier()
+
+    def sync_fid_fake_stats(fid_metric: utils.FID) -> None:
+        if not dist.distributed:
+            return
+        # NCCL requires CUDA tensors, so reduce via temporary CUDA buffers.
+        for name in ('fake_features_sum', 'fake_features_cov_sum', 'fake_features_num_samples'):
+            if not hasattr(fid_metric, name):
+                continue
+            buf = getattr(fid_metric, name)
+            if not torch.is_tensor(buf):
+                continue
+            if buf.numel() == 0:
+                continue
+            if buf.device.type == 'cuda':
+                torch.distributed.all_reduce(buf, op=torch.distributed.ReduceOp.SUM)
+            else:
+                tmp = buf.to(device='cuda')
+                torch.distributed.all_reduce(tmp, op=torch.distributed.ReduceOp.SUM)
+                buf.copy_(tmp.cpu())
 
     fixed_noise = torch.randn(
         args.num_samples // dist.world_size,
@@ -109,9 +127,11 @@ def main(args):
         dist.barrier()
 
     print(f'{" Training ":-^80}')
-    for epoch in tqdm(range(args.epochs), dynamic_ncols=True):
+    global_step = 0
+    for epoch in range(args.epochs):
         metrics = utils.Metrics()
-        for x, y in tqdm(data_loader, dynamic_ncols=True):
+        for x, y in data_loader:
+            global_step += 1
             x = x.cuda()
             if args.noise_type == 'gaussian':
                 eps = args.noise_std * torch.randn_like(x)
@@ -137,6 +157,8 @@ def main(args):
             scaler.update()
             current_lr = lr_schedule.step()
             metrics.update({'loss': loss, 'loss/mse(z)': 0.5 * (z**2).mean(), 'loss/log(|det|)': logdets.mean()})
+            if global_step % 100 == 0:
+                print(f"Step {global_step}: lr={current_lr:.4e} mse(z)={(z**2).mean():.4e}, log|det|={logdets.mean():.4e}")
             if args.dry_run:
                 break
 
@@ -157,14 +179,16 @@ def main(args):
                     with torch.autocast(device_type='cuda', dtype=torch.bfloat16):
                         samples = model.reverse(noise, y, guidance=args.cfg)
                         assert isinstance(samples, torch.Tensor)
-                    samples = dist.gather_concat(samples).float()
-                    if dist.local_rank == 0:
-                        fid.update(0.5 * (samples.clip(min=-1, max=1) + 1).cpu(), real=False)
+                    samples_local = samples.float()
+                    samples = dist.gather_concat(samples_local)
+                    fid.update(0.5 * (samples_local.clip(min=-1, max=1) + 1).cpu(), real=False)
                 if args.dry_run:
                     break
+            if dist.distributed:
+                sync_fid_fake_stats(fid)
             if dist.local_rank == 0:
                 fid_score = fid.compute().item()
-                fid.reset()
+            fid.reset()
 
             if dist.local_rank == 0:
                 utils.Metrics.print({'fid': fid_score}, epoch + 1)
