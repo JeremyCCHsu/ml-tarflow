@@ -30,11 +30,13 @@ def main(args):
     for k, v in sorted(vars(args).items()):
         print(f'{k:32s}: {v}')
 
-    fid = utils.FID(reset_real_features=False, normalize=True).to('cuda')
+    # Keep FID on CPU to avoid GPU nvrtc/arch issues with linalg kernels.
+    fid = utils.FID(reset_real_features=False, normalize=True).to(device='cpu', dtype=torch.float32)
     fid_stats_file = args.data / f'{args.dataset}_{args.img_size}_fid_stats.pth'
     if fid_stats_file.exists():
         print(f'Loading FID stats from {fid_stats_file}')
         fid.load_state_dict(torch.load(fid_stats_file, map_location='cpu', weights_only=False))
+        fid = fid.to(device='cpu', dtype=torch.float32)
     else:
         raise FileNotFoundError(f'FID stats file "{fid_stats_file}" not found, run prepare_fid_stats.py.')
     dist.barrier()
@@ -155,12 +157,14 @@ def main(args):
                     with torch.autocast(device_type='cuda', dtype=torch.bfloat16):
                         samples = model.reverse(noise, y, guidance=args.cfg)
                         assert isinstance(samples, torch.Tensor)
-                    samples = dist.gather_concat(samples)
-                    fid.update(0.5 * (samples.clip(min=-1, max=1) + 1), real=False)
+                    samples = dist.gather_concat(samples).float()
+                    if dist.local_rank == 0:
+                        fid.update(0.5 * (samples.clip(min=-1, max=1) + 1).cpu(), real=False)
                 if args.dry_run:
                     break
-            fid_score = fid.compute().item()
-            fid.reset()
+            if dist.local_rank == 0:
+                fid_score = fid.compute().item()
+                fid.reset()
 
             if dist.local_rank == 0:
                 utils.Metrics.print({'fid': fid_score}, epoch + 1)
