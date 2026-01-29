@@ -6,6 +6,7 @@ import argparse
 import builtins
 import pathlib
 
+from tqdm import tqdm
 import torch
 import torch.amp
 import torch.utils
@@ -106,9 +107,9 @@ def main(args):
         dist.barrier()
 
     print(f'{" Training ":-^80}')
-    for epoch in range(args.epochs):
+    for epoch in tqdm(range(args.epochs), dynamic_ncols=True):
         metrics = utils.Metrics()
-        for x, y in data_loader:
+        for x, y in tqdm(data_loader, dynamic_ncols=True):
             x = x.cuda()
             if args.noise_type == 'gaussian':
                 eps = args.noise_std * torch.randn_like(x)
@@ -172,7 +173,7 @@ if __name__ == '__main__':
 
     parser.add_argument('--data', default='data', type=pathlib.Path, help='Path for training data')
     parser.add_argument('--logdir', default='runs', type=pathlib.Path, help='Path for artifacts')
-    parser.add_argument('--dataset', default='imagenet', choices=['imagenet', 'imagenet64', 'afhq'], help='Name of dataset')
+    parser.add_argument('--dataset', default='imagenet', choices=['cifar10', 'imagenet', 'imagenet64', 'afhq'], help='Name of dataset')
     parser.add_argument('--img_size', default=64, type=int, help='Image size')
     parser.add_argument('--channel_size', default=3, type=int, help='Image channel size')
 

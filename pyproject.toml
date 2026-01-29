@@ -1,0 +1,25 @@
+[project]
+name = "ml-tarflow"
+version = "0.1.0"
+description = "Code for Normalizing Flows are Capable Generative Models"
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+  "jupyter>=1.0.0",
+  "torch-fidelity>=0.3.0",
+  "torchmetrics>=1.8.2",
+  "tqdm>=4.67.1",
+]
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = []
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+

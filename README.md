@@ -1,3 +1,7 @@
+# ⚠️
+- I'm using RTX 5090 & CUDA 12.8. When I install PyTorch, it always installs the CUDA 12.6 version, which makes training crash.
+
+
 # Normalizing Flows are Capable Generative Models
 
 This repo contains code that accompanies the research paper, [Normalizing Flows are Capable Generative Models](http://arxiv.org/abs/2412.06329).
@@ -5,9 +9,10 @@ This repo contains code that accompanies the research paper, [Normalizing Flows 
 ![Teaser image](guided_samples.jpeg) 
 
 # Setup
-The code is tested on Python3.10, and install dependencies with:
+The code is tested on Python3.10. Create a uv virtual environment and install dependencies with:
 ```bash
-pip install -r requirements.txt
+uv venv .venv
+uv sync
 ```
 
 # Preparing datasets

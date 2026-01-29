@@ -121,7 +121,7 @@ class Metrics:
 
 
 def get_num_classes(dataset: str) -> int:
-    return {'imagenet64': 0, 'imagenet': 1000, 'afhq': 3}[dataset]
+    return {'imagenet64': 0, 'imagenet': 1000, 'afhq': 3, 'cifar10': 10}[dataset]
 
 
 def get_data(dataset: str, img_size: int, folder: pathlib.Path) -> tuple[torch.utils.data.Dataset, int]:
@@ -140,6 +140,8 @@ def get_data(dataset: str, img_size: int, folder: pathlib.Path) -> tuple[torch.u
         data = tv.datasets.ImageFolder(str(folder / 'imagenet'), transform=transform)
     elif dataset == 'afhq':
         data = tv.datasets.ImageFolder(str(folder / 'afhq'), transform=transform)
+    elif dataset == 'cifar10':
+        data = tv.datasets.CIFAR10(str(folder / 'cifar10'), train=True, transform=transform, download=True)
     else:
         raise NotImplementedError(f'Unknown dataset {dataset}')
     return data, get_num_classes(dataset)
