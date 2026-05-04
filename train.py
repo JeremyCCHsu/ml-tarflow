@@ -85,6 +85,7 @@ def main(args):
         channels=args.channels,
         num_blocks=args.blocks,
         layers_per_block=args.layers_per_block,
+        head_dim=args.head_dim,
         nvp=args.nvp,
         num_classes=num_classes,
     ).to('cuda')
@@ -209,6 +210,7 @@ if __name__ == '__main__':
     parser.add_argument('--channels', default=512, type=int, help='Model width')
     parser.add_argument('--blocks', default=4, type=int, help='Number of autoregressive flow blocks')
     parser.add_argument('--layers_per_block', default=8, type=int, help='Depth per flow block')
+    parser.add_argument('--head_dim', default=64, type=int, help='Attention head dimension (channels must be divisible by head_dim)')
     parser.add_argument('--noise_std', default=0.05, type=float, help='Input noise standard deviation')
     parser.add_argument('--noise_type', default='gaussian', choices=['gaussian', 'uniform'], type=str)
     parser.add_argument('--cfg', default=0, type=float, help='Guidance weight for sampling, 0 is no guidance')

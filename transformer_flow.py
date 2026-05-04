@@ -259,6 +259,7 @@ class Model(torch.nn.Module):
         channels: int,
         num_blocks: int,
         layers_per_block: int,
+        head_dim: int = 64,
         nvp: bool = True,
         num_classes: int = 0,
     ):
@@ -277,6 +278,7 @@ class Model(torch.nn.Module):
                     self.num_patches,
                     permutations[i % 2],
                     layers_per_block,
+                    head_dim=head_dim,
                     nvp=nvp,
                     num_classes=num_classes,
                 )
